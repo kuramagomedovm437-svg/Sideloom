@@ -1,0 +1,45 @@
+name: SideInstaller
+options:
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  SideInstaller:
+    type: application
+    platform: iOS
+    sources:
+      - path: SideInstaller/Sources
+      - path: SideInstaller/Resources/Assets.xcassets
+        buildPhase: resources
+      - path: SideInstaller/Resources/Info.plist
+        buildPhase: none
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sideinstaller.app
+        PRODUCT_NAME: SideInstaller
+        INFOPLIST_FILE: SideInstaller/Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        SUPPORTS_MACCATALYST: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        ENABLE_BITCODE: NO
+        SWIFT_STRICT_CONCURRENCY: minimal
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+schemes:
+  SideInstaller:
+    build:
+      targets:
+        SideInstaller: all
+    run:
+      config: Debug
+    archive:
+      config: Release

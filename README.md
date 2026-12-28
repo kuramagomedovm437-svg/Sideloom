@@ -58,14 +58,12 @@ SideInstaller/
 ## Сборка в GitHub Actions (без Mac)
 
 1. Создайте пустой репозиторий на GitHub (например, `SideInstaller`).
-2. В каталоге `SideInstaller` выполните:
+2. В каталоге `SideInstaller` уже создан локальный git-репозиторий с начальным коммитом. Осталось подключить свой репозиторий и отправить код:
    ```bash
-   git init -b main
-   git add .
-   git commit -m "SideInstaller 0.1.0: интерфейс и демо-логика"
    git remote add origin https://github.com/<ваш-логин>/SideInstaller.git
    git push -u origin main
    ```
+   Если репозиторий ещё не инициализирован, сначала выполните `git init -b main`, `git add .`, `git commit -m "SideInstaller 0.1.0"`.
 3. Откройте вкладку **Actions** → **Build unsigned IPA** → **Run workflow** (или сборка стартует сама после push в `main`).
 4. Скачайте артефакт **SideInstaller-unsigned-ipa** (ZIP) и распакуйте — внутри `SideInstaller-unsigned.ipa`.
 

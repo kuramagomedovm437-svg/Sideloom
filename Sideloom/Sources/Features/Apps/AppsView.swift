@@ -36,7 +36,7 @@ struct AppsView: View {
                 } header: {
                     Text("На устройстве")
                 } footer: {
-                    Text("Список ведётся локально. Демо-записи появляются после демо-установки; реальное удаление с iPhone появится позже.")
+                    Text("Список ведётся локально и пополняется после успешной установки через Sideloom Helper. Удаление здесь убирает только запись; чтобы снять приложение с iPhone, удалите его обычным способом.")
                 }
             }
         }
@@ -58,7 +58,7 @@ struct AppsView: View {
                 HStack(spacing: 10) {
                     ProgressView()
                         .tint(.white)
-                    Text("Идёт установка — открыть")
+                    Text(model.installState?.phase == .waiting ? "Нужно подтверждение — открыть" : "Идёт установка — открыть")
                         .font(.subheadline.weight(.semibold))
                 }
                 .padding(.horizontal, 16)

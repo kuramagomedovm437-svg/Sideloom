@@ -12,3 +12,6 @@ xcuserdata/
 # Артефакты сборки
 *.ipa
 Payload/
+helper/target/
+dist/
+artifacts/

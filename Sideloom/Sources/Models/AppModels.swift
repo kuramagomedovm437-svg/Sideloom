@@ -20,19 +20,11 @@ struct ManagedApp: Identifiable, Codable, Hashable {
     var version: String
     var installedAt: Date = Date()
     var expiresAt: Date?
-    var isDemo: Bool = true
-}
-
-struct PairingFileInfo: Codable, Hashable {
-    var originalName: String
-    var storedName: String
-    var importedAt: Date
 }
 
 struct PersistedState: Codable {
     var ipas: [IPAItem] = []
     var apps: [ManagedApp] = []
-    var pairing: PairingFileInfo?
 }
 
 struct AlertMessage: Identifiable {
@@ -52,6 +44,7 @@ enum InstallPhase: Equatable {
     case preparing
     case signing
     case installing
+    case waiting
     case done
     case failed
 
@@ -60,22 +53,57 @@ enum InstallPhase: Equatable {
         case .preparing: return "Подготовка"
         case .signing: return "Подпись"
         case .installing: return "Установка"
+        case .waiting: return "Нужно ваше действие"
         case .done: return "Готово"
         case .failed: return "Ошибка"
         }
     }
 
     var isWorking: Bool {
-        self == .preparing || self == .signing || self == .installing
+        switch self {
+        case .preparing, .signing, .installing, .waiting: return true
+        case .done, .failed: return false
+        }
     }
+}
+
+struct TrustedNumberOption: Equatable, Identifiable {
+    let id: Int
+    let title: String
+    let pushMode: String
+}
+
+struct TwoFactorPrompt: Equatable {
+    var unknown: Bool
+    var sms: Bool
+    var lastError: String?
+    var numbers: [TrustedNumberOption]
+}
+
+struct CertificatePrompt: Equatable, Identifiable {
+    var serial: String
+    var machineName: String
+    var expirationDate: String?
+
+    var id: String { serial }
+}
+
+enum ActionPrompt: Equatable {
+    case twoFactor(TwoFactorPrompt)
+    case certificates([CertificatePrompt])
 }
 
 struct InstallState: Identifiable {
     let id = UUID()
     var ipa: IPAItem
+    var jobID: String?
     var progress: Double
     var phase: InstallPhase
     var message: String
+    var prompt: ActionPrompt?
+    var promptBusy: Bool = false
+    var promptError: String?
+    var errorText: String?
 }
 
 extension Int64 {

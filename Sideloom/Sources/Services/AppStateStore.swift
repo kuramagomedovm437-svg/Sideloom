@@ -14,25 +14,23 @@ enum StoreError: LocalizedError {
     }
 }
 
-/// Локальное хранилище: библиотека IPA, список приложений и pairing-файл.
+/// Локальное хранилище: библиотека IPA и список установленных приложений.
 /// Всё лежит в Application Support контейнера приложения.
 final class AppStateStore {
     private let fileManager = FileManager.default
     private let rootURL: URL
     private let ipasURL: URL
-    private let pairingURL: URL
     private let stateURL: URL
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
     init() {
         let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        rootURL = appSupport.appendingPathComponent("SideInstaller", isDirectory: true)
+        rootURL = appSupport.appendingPathComponent("Sideloom", isDirectory: true)
         ipasURL = rootURL.appendingPathComponent("IPAs", isDirectory: true)
-        pairingURL = rootURL.appendingPathComponent("Pairing", isDirectory: true)
         stateURL = rootURL.appendingPathComponent("state.json")
 
-        for directory in [rootURL, ipasURL, pairingURL] {
+        for directory in [rootURL, ipasURL] {
             try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         }
 
@@ -98,37 +96,5 @@ final class AppStateStore {
 
     func ipaURL(for item: IPAItem) -> URL {
         ipasURL.appendingPathComponent(item.storedFileName)
-    }
-
-    func importPairing(from sourceURL: URL) throws -> PairingFileInfo {
-        let didStartAccess = sourceURL.startAccessingSecurityScopedResource()
-        defer {
-            if didStartAccess { sourceURL.stopAccessingSecurityScopedResource() }
-        }
-
-        let fileExtension = sourceURL.pathExtension
-        let storedName = fileExtension.isEmpty ? "pairingFile" : "pairingFile.\(fileExtension)"
-        let destination = pairingURL.appendingPathComponent(storedName)
-
-        if fileManager.fileExists(atPath: destination.path) {
-            try fileManager.removeItem(at: destination)
-        }
-        try fileManager.copyItem(at: sourceURL, to: destination)
-
-        if let files = try? fileManager.contentsOfDirectory(at: pairingURL, includingPropertiesForKeys: nil) {
-            for file in files where file.lastPathComponent != storedName {
-                try? fileManager.removeItem(at: file)
-            }
-        }
-
-        return PairingFileInfo(
-            originalName: sourceURL.lastPathComponent,
-            storedName: storedName,
-            importedAt: Date()
-        )
-    }
-
-    func deletePairing(named storedName: String) {
-        try? fileManager.removeItem(at: pairingURL.appendingPathComponent(storedName))
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct SideInstallerApp: App {
+struct SideloomApp: App {
     @StateObject private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 

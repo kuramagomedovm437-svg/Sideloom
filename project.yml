@@ -1,4 +1,4 @@
-name: SideInstaller
+name: Sideloom
 options:
   createIntermediateGroups: true
   deploymentTarget:
@@ -6,23 +6,23 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
-  SideInstaller:
+  Sideloom:
     type: application
     platform: iOS
     sources:
-      - path: SideInstaller/Sources
-      - path: SideInstaller/Resources/Assets.xcassets
+      - path: Sideloom/Sources
+      - path: Sideloom/Resources/Assets.xcassets
         buildPhase: resources
-      - path: SideInstaller/Resources/Info.plist
+      - path: Sideloom/Resources/Info.plist
         buildPhase: none
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.sideinstaller.app
-        PRODUCT_NAME: SideInstaller
-        INFOPLIST_FILE: SideInstaller/Resources/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.sideloom.app
+        PRODUCT_NAME: Sideloom
+        INFOPLIST_FILE: Sideloom/Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -35,10 +35,10 @@ targets:
         SWIFT_STRICT_CONCURRENCY: minimal
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
 schemes:
-  SideInstaller:
+  Sideloom:
     build:
       targets:
-        SideInstaller: all
+        Sideloom: all
     run:
       config: Debug
     archive:

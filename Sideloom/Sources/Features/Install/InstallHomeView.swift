@@ -72,7 +72,7 @@ struct InstallHomeView: View {
             VStack(spacing: 6) {
                 Text("Установить IPA")
                     .font(.title2.bold())
-                Text("Выберите архив приложения — приложение проверит его параметры, подпишет и установит на iPhone.")
+                Text("Выберите IPA — Sideloom Helper на компьютере подпишет его вашим Apple ID и установит на подключённый iPhone.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

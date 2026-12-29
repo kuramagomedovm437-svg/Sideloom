@@ -1,0 +1,23 @@
+[package]
+name = "sideloom-helper"
+version = "1.0.0"
+edition = "2021"
+description = "Локальный помощник Sideloom: подпись и установка IPA на подключённый iPhone"
+
+[dependencies]
+isideload = { version = "1.0.2", default-features = false, features = ["install", "tokio-mt"] }
+idevice = { version = "0.1.68", features = ["usbmuxd"] }
+rootcause = "0.13"
+axum = { version = "0.8", features = ["http1", "json", "tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "fs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+uuid = { version = "1", features = ["v4", "serde"] }
+rand = "0.8"
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1

@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>ru</string>
 	<key>CFBundleDisplayName</key>
-	<string>Side Installer</string>
+	<string>Sideloom</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -35,7 +35,7 @@
 			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>com.sideinstaller.ipa</string>
+				<string>com.sideloom.ipa</string>
 			</array>
 		</dict>
 	</array>
@@ -43,7 +43,7 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>com.sideinstaller.ipa</string>
+			<string>com.sideloom.ipa</string>
 			<key>UTTypeDescription</key>
 			<string>iOS App Archive</string>
 			<key>UTTypeConformsTo</key>
@@ -64,6 +64,15 @@
 			</dict>
 		</dict>
 	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Sideloom подключается к помощнику на вашем компьютере в локальной сети, чтобы подписывать и устанавливать IPA.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIApplicationSceneManifest</key>

@@ -61,6 +61,13 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Открытие IPA из «Файлов» или другого приложения через системный обработчик документов.
+    func handleIncomingURL(_ url: URL) {
+        guard url.isFileURL else { return }
+        importIPA(from: url)
+        selectedTab = .install
+    }
+
     func removeIPA(_ item: IPAItem) {
         ipas.removeAll { $0.id == item.id }
         store.deleteIPASource(named: item.storedFileName)

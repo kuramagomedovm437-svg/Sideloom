@@ -174,6 +174,7 @@ private extension InstalledApp.Kind {
         case .sideloaded: return 1
         case .appStore: return 2
         case .system: return 3
+        case .unknown: return 4
         }
     }
 
@@ -183,6 +184,7 @@ private extension InstalledApp.Kind {
         case .sideloaded: return "Сайдлоад"
         case .appStore: return "App Store"
         case .system: return "Системное"
+        case .unknown: return "Неизвестно"
         }
     }
 
@@ -192,6 +194,7 @@ private extension InstalledApp.Kind {
         case .sideloaded: return "arrow.down.app.fill"
         case .appStore: return "bag.fill"
         case .system: return "gearshape.fill"
+        case .unknown: return "questionmark.circle.fill"
         }
     }
 
@@ -201,6 +204,7 @@ private extension InstalledApp.Kind {
         case .sideloaded: return .accentColor
         case .appStore: return .blue
         case .system: return .secondary
+        case .unknown: return .gray
         }
     }
 }

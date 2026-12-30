@@ -185,7 +185,7 @@ final class AppModel: ObservableObject {
     @discardableResult
     func importProfile(from url: URL) -> Bool {
         do {
-            let item = try certificateStore.importProvision(from: url)
+            let item = try certificateStore.importProfile(from: url)
             profiles.append(item)
             saveCertificates()
             selectedProfileID = item.id
@@ -209,8 +209,7 @@ final class AppModel: ObservableObject {
 
     func removeCertificate(_ item: SigningCertificate) {
         certificates.removeAll { $0.id == item.id }
-        certificateStore.deleteFile(named: item.storedFileName)
-        KeychainStore.deleteP12Password(id: item.id)
+        certificateStore.deleteCertificate(item)
         if selectedCertificateID == item.id {
             selectedCertificateID = certificates.first?.id
         }
@@ -219,7 +218,7 @@ final class AppModel: ObservableObject {
 
     func removeProfile(_ item: ProvisioningProfileInfo) {
         profiles.removeAll { $0.id == item.id }
-        certificateStore.deleteFile(named: item.storedFileName)
+        certificateStore.deleteProfile(item)
         if selectedProfileID == item.id {
             selectedProfileID = profiles.first?.id
         }
@@ -236,7 +235,7 @@ final class AppModel: ObservableObject {
 
     private func saveCertificates() {
         certificateStore.save(
-            CertificateStore.Snapshot(certificates: certificates, profiles: profiles)
+            CertificateSnapshot(certificates: certificates, profiles: profiles)
         )
     }
 
@@ -377,8 +376,10 @@ final class AppModel: ObservableObject {
                     item: item,
                     fileURL: fileURL,
                     base: base,
+                    certificate: certificate,
                     p12URL: p12URL,
                     password: password,
+                    profile: profile,
                     profileURL: profileURL
                 )
             }
@@ -411,15 +412,19 @@ final class AppModel: ObservableObject {
         item: IPAItem,
         fileURL: URL,
         base: URL,
+        certificate: SigningCertificate,
         p12URL: URL,
         password: String,
+        profile: ProvisioningProfileInfo,
         profileURL: URL
     ) async {
         do {
             let signedURL = try await CustomSigner.sign(
                 ipaURL: fileURL,
-                p12URL: p12URL,
+                certificate: certificate,
+                certificateURL: p12URL,
                 password: password,
+                profile: profile,
                 profileURL: profileURL
             ) { [weak self] progress, message in
                 Task { @MainActor [weak self] in

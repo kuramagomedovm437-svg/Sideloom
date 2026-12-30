@@ -54,6 +54,21 @@ enum KeychainStore {
         delete(account: wireGuardPresharedKeyAccount)
     }
 
+    // MARK: - Пароли .p12 сертификатов
+
+    static func saveP12Password(_ password: String, id: UUID) throws {
+        try save(Data(password.utf8), account: "p12-password-\(id.uuidString)")
+    }
+
+    static func readP12Password(id: UUID) -> String? {
+        guard let data = read(account: "p12-password-\(id.uuidString)") else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func deleteP12Password(id: UUID) {
+        delete(account: "p12-password-\(id.uuidString)")
+    }
+
     // MARK: - Базовые операции
 
     private static func save(_ data: Data, account: String) throws {

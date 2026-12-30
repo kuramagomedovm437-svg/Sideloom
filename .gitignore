@@ -15,3 +15,6 @@ Payload/
 helper/target/
 dist/
 artifacts/
+
+artifacts-release/
+run-watch.log

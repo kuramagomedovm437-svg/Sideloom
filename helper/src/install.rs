@@ -165,7 +165,7 @@ fn make_max_certs_callback(
     }
 }
 
-async fn find_device() -> Result<idevice::provider::UsbmuxdProvider, Report> {
+pub(crate) async fn find_device() -> Result<idevice::provider::UsbmuxdProvider, Report> {
     use idevice::usbmuxd::{UsbmuxdAddr, UsbmuxdConnection};
 
     let mut conn = UsbmuxdConnection::default()
@@ -253,4 +253,84 @@ async fn run_inner(
         .map_err(|e| format!("Не удалось подписать или установить IPA: {e}"))?;
 
     Ok(())
+}
+
+/// Установка IPA, уже подписанного на устройстве пользовательским сертификатом.
+pub fn spawn_signed(state: AppState, job: Arc<Job>, ipa_path: PathBuf) {
+    let job_for_task = job.clone();
+    let handle = tokio::spawn(async move {
+        job_for_task.set_running("preparing", "Распаковываем подписанный IPA…", 0.03);
+        let result = install_signed_ipa(&state, &job_for_task, &ipa_path).await;
+        let _ = std::fs::remove_file(&ipa_path);
+        match result {
+            Ok(()) => job_for_task.finish_ok("Готово! Приложение установлено на iPhone."),
+            Err(error) => job_for_task.finish_err(&error),
+        }
+    });
+    job.abort_handle
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .replace(handle.abort_handle());
+}
+
+async fn install_signed_ipa(state: &AppState, job: &Arc<Job>, ipa_path: &PathBuf) -> Result<(), String> {
+    let extract_root = state
+        .data_dir
+        .join(format!("signed-app-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&extract_root)
+        .map_err(|e| format!("Не удалось создать временную папку: {e}"))?;
+
+    let app_dir = match extract_app_bundle(ipa_path, &extract_root) {
+        Ok(path) => path,
+        Err(error) => {
+            let _ = std::fs::remove_dir_all(&extract_root);
+            return Err(error);
+        }
+    };
+
+    let result = async {
+        let device = find_device()
+            .await
+            .map_err(|e| format!("{e}"))?;
+        job.set_running("installing", "Установка на iPhone…", 0.12);
+
+        let job_for_progress = job.clone();
+        isideload::sideload::install::install_app(&device, &app_dir, move |value| {
+            let clamped = (value.min(100) as f32) / 100.0;
+            job_for_progress.update(|snapshot| {
+                if snapshot.state == "running" {
+                    snapshot.stage = Some("installing".to_string());
+                    snapshot.message = "Установка на iPhone…".to_string();
+                    snapshot.progress = 0.12 + 0.85 * clamped;
+                }
+            });
+        })
+        .await
+        .map_err(|e| format!("Не удалось установить подписанный IPA: {e}"))?;
+
+        Ok::<(), String>(())
+    }
+    .await;
+
+    let _ = std::fs::remove_dir_all(&extract_root);
+    result
+}
+
+fn extract_app_bundle(ipa_path: &PathBuf, destination: &PathBuf) -> Result<PathBuf, String> {
+    let file = std::fs::File::open(ipa_path).map_err(|e| format!("Не удалось открыть IPA: {e}"))?;
+    let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("Повреждённый IPA: {e}"))?;
+    archive
+        .extract(destination)
+        .map_err(|e| format!("Не удалось распаковать IPA: {e}"))?;
+
+    let payload = destination.join("Payload");
+    let entries = std::fs::read_dir(&payload)
+        .map_err(|_| "В IPA нет папки Payload".to_string())?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() && path.extension().and_then(|e| e.to_str()) == Some("app") {
+            return Ok(path);
+        }
+    }
+    Err("В IPA не найдено приложение .app".to_string())
 }

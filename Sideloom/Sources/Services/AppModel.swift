@@ -23,10 +23,32 @@ final class AppModel: ObservableObject {
     @Published var accountEmail: String
     @Published var hasSavedPassword: Bool
 
+    // Пользовательские сертификаты
+    @Published var certificates: [SigningCertificate] = []
+    @Published var profiles: [ProvisioningProfileInfo] = []
+    @Published var selectedCertificateID: UUID? {
+        didSet { UserDefaults.standard.set(selectedCertificateID?.uuidString, forKey: Self.certKey) }
+    }
+    @Published var selectedProfileID: UUID? {
+        didSet { UserDefaults.standard.set(selectedProfileID?.uuidString, forKey: Self.profileKey) }
+    }
+    @Published var signingMode: SigningMode = .appleID {
+        didSet { UserDefaults.standard.set(signingMode.rawValue, forKey: Self.signingModeKey) }
+    }
+
+    // Сканер установленных приложений
+    @Published var scanResult: ScanResult?
+    @Published var isScanning = false
+    @Published var scanMessage: String?
+
     private let store = AppStateStore()
+    private let certificateStore = CertificateStore()
     private var installTask: Task<Void, Never>?
     private let emailKey = "accountEmail"
     private static let helperURLKey = "helperURL"
+    private static let certKey = "selectedCertificateID"
+    private static let profileKey = "selectedProfileID"
+    private static let signingModeKey = "signingMode"
 
     init() {
         let state = store.load()
@@ -35,6 +57,16 @@ final class AppModel: ObservableObject {
         helperURL = UserDefaults.standard.string(forKey: Self.helperURLKey) ?? ""
         accountEmail = UserDefaults.standard.string(forKey: "accountEmail") ?? ""
         hasSavedPassword = KeychainStore.readPassword() != nil
+
+        let certificateSnapshot = certificateStore.load()
+        certificates = certificateSnapshot.certificates
+        profiles = certificateSnapshot.profiles
+        selectedCertificateID = UserDefaults.standard.string(forKey: Self.certKey).flatMap(UUID.init(uuidString:))
+        selectedProfileID = UserDefaults.standard.string(forKey: Self.profileKey).flatMap(UUID.init(uuidString:))
+        if let rawMode = UserDefaults.standard.string(forKey: Self.signingModeKey),
+           let mode = SigningMode(rawValue: rawMode) {
+            signingMode = mode
+        }
     }
 
     // MARK: - Сохранение и библиотека
@@ -114,6 +146,112 @@ final class AppModel: ObservableObject {
         hasSavedPassword = false
         UserDefaults.standard.removeObject(forKey: emailKey)
         KeychainStore.deletePassword()
+    }
+
+    // MARK: - Сертификаты и профили
+
+    var activeCertificate: SigningCertificate? {
+        guard let id = selectedCertificateID else { return nil }
+        return certificates.first { $0.id == id }
+    }
+
+    var activeProfile: ProvisioningProfileInfo? {
+        guard let id = selectedProfileID else { return nil }
+        return profiles.first { $0.id == id }
+    }
+
+    var isCustomSigningReady: Bool {
+        activeCertificate != nil && activeProfile != nil
+    }
+
+    @discardableResult
+    func importCertificate(from url: URL, password: String) -> Bool {
+        do {
+            let item = try certificateStore.importP12(from: url, password: password)
+            certificates.append(item)
+            saveCertificates()
+            selectedCertificateID = item.id
+            signingMode = .certificate
+            return true
+        } catch {
+            alertMessage = AlertMessage(
+                title: "Не удалось импортировать сертификат",
+                message: error.localizedDescription
+            )
+            return false
+        }
+    }
+
+    @discardableResult
+    func importProfile(from url: URL) -> Bool {
+        do {
+            let item = try certificateStore.importProvision(from: url)
+            profiles.append(item)
+            saveCertificates()
+            selectedProfileID = item.id
+            return true
+        } catch {
+            alertMessage = AlertMessage(
+                title: "Не удалось импортировать профиль",
+                message: error.localizedDescription
+            )
+            return false
+        }
+    }
+
+    func selectCertificate(_ item: SigningCertificate) {
+        selectedCertificateID = item.id
+    }
+
+    func selectProfile(_ item: ProvisioningProfileInfo) {
+        selectedProfileID = item.id
+    }
+
+    func removeCertificate(_ item: SigningCertificate) {
+        certificates.removeAll { $0.id == item.id }
+        certificateStore.deleteFile(named: item.storedFileName)
+        KeychainStore.deleteP12Password(id: item.id)
+        if selectedCertificateID == item.id {
+            selectedCertificateID = certificates.first?.id
+        }
+        saveCertificates()
+    }
+
+    func removeProfile(_ item: ProvisioningProfileInfo) {
+        profiles.removeAll { $0.id == item.id }
+        certificateStore.deleteFile(named: item.storedFileName)
+        if selectedProfileID == item.id {
+            selectedProfileID = profiles.first?.id
+        }
+        saveCertificates()
+    }
+
+    func certificateFileURL(for item: SigningCertificate) -> URL {
+        certificateStore.fileURL(for: item.storedFileName)
+    }
+
+    func profileFileURL(for item: ProvisioningProfileInfo) -> URL {
+        certificateStore.fileURL(for: item.storedFileName)
+    }
+
+    private func saveCertificates() {
+        certificateStore.save(
+            CertificateStore.Snapshot(certificates: certificates, profiles: profiles)
+        )
+    }
+
+    // MARK: - Сканер приложений
+
+    func scanInstalledApps() {
+        guard !isScanning else { return }
+        isScanning = true
+        scanMessage = nil
+        let result = InstalledAppsScanner.scan()
+        scanResult = result
+        isScanning = false
+        if result.restricted {
+            scanMessage = "iOS не разрешила приложению получить список установленных программ. Проверьте, что Sideloom установлен и запущен на iPhone (не в симуляторе)."
+        }
     }
 
     // MARK: - Помощник
@@ -196,19 +334,62 @@ final class AppModel: ObservableObject {
             )
             return
         }
-        let email = accountEmail.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !email.isEmpty, let password = KeychainStore.readPassword(), !password.isEmpty else {
-            alertMessage = AlertMessage(
-                title: "Нужен Apple ID",
-                message: "Откройте вкладку «Аккаунт» и сохраните Apple ID и пароль. Они нужны помощнику, чтобы подписать IPA."
-            )
-            return
-        }
         let fileURL = ipaURL(for: item)
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
             alertMessage = AlertMessage(
                 title: "Файл IPA не найден",
                 message: "Удалите запись из библиотеки и добавьте IPA заново."
+            )
+            return
+        }
+
+        if signingMode == .certificate {
+            guard let certificate = activeCertificate,
+                  let profile = activeProfile,
+                  let password = KeychainStore.readP12Password(id: certificate.id) else {
+                alertMessage = AlertMessage(
+                    title: "Нужны сертификат и профиль",
+                    message: "Откройте «Настройки» → «Сертификаты и профили», импортируйте .p12 с паролем и .mobileprovision и выберите оба файла."
+                )
+                return
+            }
+            let p12URL = certificateFileURL(for: certificate)
+            let profileURL = profileFileURL(for: profile)
+            guard FileManager.default.fileExists(atPath: p12URL.path),
+                  FileManager.default.fileExists(atPath: profileURL.path) else {
+                alertMessage = AlertMessage(
+                    title: "Файлы сертификата не найдены",
+                    message: "Импортируйте .p12 и .mobileprovision заново."
+                )
+                return
+            }
+
+            installState = InstallState(
+                ipa: item,
+                jobID: nil,
+                progress: 0.02,
+                phase: .signing,
+                message: "Подписываем IPA на устройстве…"
+            )
+            installTask?.cancel()
+            installTask = Task { [weak self] in
+                await self?.runCertificateInstall(
+                    item: item,
+                    fileURL: fileURL,
+                    base: base,
+                    p12URL: p12URL,
+                    password: password,
+                    profileURL: profileURL
+                )
+            }
+            return
+        }
+
+        let email = accountEmail.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !email.isEmpty, let password = KeychainStore.readPassword(), !password.isEmpty else {
+            alertMessage = AlertMessage(
+                title: "Нужен Apple ID",
+                message: "Откройте вкладку «Аккаунт» и сохраните Apple ID и пароль. Они нужны помощнику, чтобы подписать IPA."
             )
             return
         }
@@ -223,6 +404,51 @@ final class AppModel: ObservableObject {
         installTask?.cancel()
         installTask = Task { [weak self] in
             await self?.runInstall(item: item, fileURL: fileURL, base: base, email: email, password: password, anisette: nil)
+        }
+    }
+
+    private func runCertificateInstall(
+        item: IPAItem,
+        fileURL: URL,
+        base: URL,
+        p12URL: URL,
+        password: String,
+        profileURL: URL
+    ) async {
+        do {
+            let signedURL = try await CustomSigner.sign(
+                ipaURL: fileURL,
+                p12URL: p12URL,
+                password: password,
+                profileURL: profileURL
+            ) { [weak self] progress, message in
+                Task { @MainActor [weak self] in
+                    guard let self, var state = self.installState, state.ipa.id == item.id else { return }
+                    state.phase = .signing
+                    state.progress = 0.02 + progress * 0.85
+                    state.message = message
+                    self.installState = state
+                }
+            }
+            defer { try? FileManager.default.removeItem(at: signedURL.deletingLastPathComponent()) }
+            guard !Task.isCancelled, installState?.ipa.id == item.id else { return }
+
+            installState?.phase = .installing
+            installState?.progress = 0.9
+            installState?.message = "Отправляем подписанный IPA на компьютер…"
+            let jobID = try await HelperClient.installSigned(base: base, ipaURL: signedURL)
+            guard !Task.isCancelled, installState?.ipa.id == item.id else { return }
+            installState?.jobID = jobID
+            installState?.message = "Помощник получил подписанный IPA…"
+            try await pollJob(base: base, jobID: jobID, item: item)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard installState?.ipa.id == item.id else { return }
+            failInstall(
+                message: "Не удалось подписать IPA",
+                detail: error.localizedDescription
+            )
         }
     }
 

@@ -22,6 +22,14 @@ struct ContentView: View {
             .tag(AppTab.apps)
 
             NavigationStack {
+                ScannerView()
+            }
+            .tabItem {
+                Label("Сканер", systemImage: "magnifyingglass.circle")
+            }
+            .tag(AppTab.scanner)
+
+            NavigationStack {
                 AccountView()
             }
             .tabItem {

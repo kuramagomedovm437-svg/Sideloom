@@ -24,6 +24,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/status", get(status))
         .route("/api/install", post(start_install))
+        .route("/api/install-signed", post(install_signed))
         .route("/api/wireguard/peer", post(register_peer))
         .route("/api/jobs/{id}", get(job_status))
         .route("/api/jobs/{id}/2fa", post(submit_two_factor))
@@ -155,6 +156,31 @@ fn find_job(
         .get(id)
         .cloned()
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Задача установки не найдена"))
+}
+
+async fn install_signed(
+    State(state): State<AppState>,
+    body: Bytes,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    if body.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "Пустой IPA"));
+    }
+
+    let id = Uuid::new_v4().to_string();
+    let ipa_path = state.data_dir.join(format!("signed-{id}.ipa"));
+    tokio::fs::write(&ipa_path, &body)
+        .await
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Не удалось сохранить IPA: {e}")))?;
+
+    let job = Job::new(id.clone());
+    state
+        .jobs
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(id.clone(), job.clone());
+    install::spawn_signed(state.clone(), job, ipa_path);
+
+    Ok(Json(json!({ "jobId": id })))
 }
 
 async fn job_status(

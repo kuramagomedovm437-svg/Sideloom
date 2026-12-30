@@ -11,6 +11,7 @@ struct SettingsView: View {
 
     var body: some View {
         List {
+            certificatesSection
             connectionSection
             wireGuardSection
             aboutSection
@@ -36,6 +37,32 @@ struct SettingsView: View {
                     message: error.localizedDescription
                 )
             }
+        }
+    }
+
+    // MARK: - Сертификаты
+
+    private var certificatesSection: some View {
+        Section {
+            NavigationLink {
+                CertificatesView()
+            } label: {
+                HStack(spacing: 12) {
+                    AppIconBadge(systemName: "checkmark.seal", size: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Сертификаты и профили")
+                        Text(model.isCustomSigningReady
+                             ? "Свой сертификат готов • \(model.signingMode.title)"
+                             : "Способ подписи: \(model.signingMode.title)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        } header: {
+            Text("Подпись IPA")
+        } footer: {
+            Text("Импортируйте .p12 и .mobileprovision, чтобы подписывать IPA на устройстве собственным сертификатом.")
         }
     }
 

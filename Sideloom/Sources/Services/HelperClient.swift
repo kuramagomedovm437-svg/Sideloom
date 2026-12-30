@@ -248,6 +248,23 @@ enum HelperClient {
         }
     }
 
+    static func installSigned(base: URL, ipaURL: URL) async throws -> String {
+        var request = URLRequest(url: url(base: base, "api/install-signed"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 900
+        request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+
+        do {
+            let (data, response) = try await URLSession.shared.upload(for: request, fromFile: ipaURL)
+            let result = try decode(StartInstallResponse.self, data: data, response: response)
+            return result.jobId
+        } catch let error as HelperError {
+            throw error
+        } catch {
+            throw transportError(error)
+        }
+    }
+
     static func job(base: URL, jobID: String) async throws -> HelperJob {
         var request = URLRequest(url: url(base: base, "api/jobs/\(jobID)"))
         request.httpMethod = "GET"

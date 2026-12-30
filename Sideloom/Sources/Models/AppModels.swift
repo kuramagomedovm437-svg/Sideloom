@@ -36,8 +36,23 @@ struct AlertMessage: Identifiable {
 enum AppTab: Hashable {
     case install
     case apps
+    case scanner
     case account
     case settings
+}
+
+enum SigningMode: String, CaseIterable, Identifiable {
+    case appleID
+    case certificate
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .appleID: return "Apple ID"
+        case .certificate: return "Свой сертификат"
+        }
+    }
 }
 
 enum InstallPhase: Equatable {

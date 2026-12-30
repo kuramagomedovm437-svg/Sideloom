@@ -6,12 +6,23 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "2"
+packages:
+  ZSignApple:
+    path: Sideloom/Vendor/ZSign
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    from: 0.9.19
 targets:
   Sideloom:
     type: application
     platform: iOS
+    dependencies:
+      - package: ZSignApple
+        product: ZSignApple
+      - package: ZIPFoundation
+        product: ZIPFoundation
     sources:
       - path: Sideloom/Sources
       - path: Sideloom/Resources/Assets.xcassets
